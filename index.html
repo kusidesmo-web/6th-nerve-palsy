@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Left 6th Nerve Palsy Simulator</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .clinical-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .clinical-header h2 { margin: 0; color: #2c3e50; }
+        .clinical-header p { margin: 5px 0 0 0; color: #7f8c8d; font-size: 14px; }
+        
+        /* Eye Container & Styling */
+        .face-container {
+            display: flex;
+            gap: 60px;
+            margin-bottom: 40px;
+            align-items: center;
+        }
+        .eye-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .eye-label { font-weight: bold; color: #34495e; }
+        .eye {
+            width: 140px;
+            height: 100px;
+            background: white;
+            border-radius: 50%;
+            border: 3px solid #bdc3c7;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+        }
+        .pupil {
+            width: 45px;
+            height: 45px;
+            background: #2c3e50;
+            border-radius: 50%;
+            position: absolute;
+            transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .iris {
+            width: 15px;
+            height: 15px;
+            background: black;
+            border-radius: 50%;
+            position: absolute;
+            top: 15px;
+            left: 15px;
+        }
+
+        /* Control Panel */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        button {
+            padding: 15px 20px;
+            border: 1px solid #ddd;
+            background: #ecf0f1;
+            color: #2c3e50;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        button:hover { background: #3498db; color: white; border-color: #3498db; }
+        button:active { transform: scale(0.95); }
+        
+        .feedback {
+            margin-top: 25px;
+            padding: 15px 30px;
+            background: #e8f4f8;
+            border-left: 5px solid #3498db;
+            color: #2980b9;
+            font-weight: bold;
+            border-radius: 4px;
+            min-height: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="clinical-header">
+        <h2>Extraocular Motility Assessment</h2>
+        <p>Interactive Simulation: Left Abducens (6th) Nerve Palsy</p>
+    </div>
+
+    <div class="face-container">
+        <div class="eye-wrapper">
+            <div class="eye-label">Patient's Right Eye (OD)</div>
+            <div class="eye">
+                <div class="pupil" id="pupil-od"><div class="iris"></div></div>
+            </div>
+        </div>
+        <div class="eye-wrapper">
+            <div class="eye-label" style="color: #c0392b;">Patient's Left Eye (OS)</div>
+            <div class="eye">
+                <div class="pupil" id="pupil-os"><div class="iris"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls-grid">
+        <button onclick="setGaze('up-right')">Up-Right</button>
+        <button onclick="setGaze('up')">Up</button>
+        <button onclick="setGaze('up-left')">Up-Left</button>
+        
+        <button onclick="setGaze('right')">Right Gaze</button>
+        <button onclick="setGaze('primary')" style="background: #bdc3c7;">Primary Gaze</button>
+        <button onclick="setGaze('left')">Left Gaze</button>
+        
+        <button onclick="setGaze('down-right')">Down-Right</button>
+        <button onclick="setGaze('down')">Down</button>
+        <button onclick="setGaze('down-left')">Down-Left</button>
+    </div>
+
+    <div class="feedback" id="status-text">
+        Primary Gaze: Note the resting Left Esotropia.
+    </div>
+
+    <script>
+        // DOM Elements
+        const pupilOD = document.getElementById('pupil-od');
+        const pupilOS = document.getElementById('pupil-os');
+        const statusText = document.getElementById('status-text');
+
+        // Movement Matrix (X, Y translations in pixels)
+        // Note: From clinician perspective, Patient looking LEFT means pupils move RIGHT on screen.
+        const movements = {
+            'primary': { 
+                od: {x: 0, y: 0}, 
+                os: {x: -15, y: 0}, // Resting Esotropia (turned inward toward nose)
+                text: "Primary Gaze: Note the 25 Prism Diopter Left Esotropia." 
+            },
+            'right': { 
+                od: {x: -35, y: 0}, 
+                os: {x: -35, y: 0}, 
+                text: "Right Gaze: Normal motility. Eyes are aligned (Orthophoria)." 
+            },
+            'left': { 
+                od: {x: 35, y: 0}, 
+                os: {x: 0, y: 0}, // Hits midline and stops (-4 deficit)
+                text: "Left Gaze: OS fails to abduct past midline (-4 deficit). Esotropia widens to 45 PD." 
+            },
+            'up': { od: {x: 0, y: -25}, os: {x: -15, y: -25}, text: "Up Gaze: Esotropia maintained." },
+            'down': { od: {x: 0, y: 25}, os: {x: -15, y: 25}, text: "Down Gaze: Esotropia maintained." },
+            'up-right': { od: {x: -30, y: -20}, os: {x: -30, y: -20}, text: "Up-Right Gaze: Normal." },
+            'down-right': { od: {x: -30, y: 20}, os: {x: -30, y: 20}, text: "Down-Right Gaze: Normal." },
+            'up-left': { od: {x: 30, y: -20}, os: {x: 0, y: -20}, text: "Up-Left Gaze: Abduction failure OS." },
+            'down-left': { od: {x: 30, y: 20}, os: {x: 0, y: 20}, text: "Down-Left Gaze: Abduction failure OS." }
+        };
+
+        function setGaze(direction) {
+            const move = movements[direction];
+            
+            // Apply translations
+            pupilOD.style.transform = `translate(${move.od.x}px, ${move.od.y}px)`;
+            pupilOS.style.transform = `translate(${move.os.x}px, ${move.os.y}px)`;
+            
+            // Update clinical feedback
+            statusText.innerText = move.text;
+        }
+
+        // Initialize to primary gaze on load
+        window.onload = () => setGaze('primary');
+    </script>
+</body>
+</html>
